@@ -2,7 +2,7 @@
 
 Official PyTorch implementation of *Boundary-Guided Multi-Scale Compensation for Automated Glacier Mapping across China*.
 
-BGMC-GlaM uses a four-stage Swin encoder with axial strip and Sobel gates, two boundary-guided frequency alignment stages (FGCA), and full-resolution boundary refinement. The model takes ten spectral features per pixel and predicts a binary glacier mask.
+BGMC-GlaM uses a four-stage Swin encoder with multi-scale compensation, two boundary-guided frequency alignment stages (FGCA), and full-resolution boundary refinement. The model takes ten spectral features per pixel and predicts a binary glacier mask.
 
 ---
 
@@ -20,9 +20,9 @@ python -m pip install -r requirements.txt
 
 The companion glacier segmentation dataset (54,174 non-overlapping `256 × 256` multi-band TIFF patches with spatially contiguous train/test splits) is available on Zenodo:
 
-- **Dataset DOI / Link**: `<Add Zenodo DOI or URL here>`
+- **Dataset DOI / Link**: https://doi.org/10.5281/zenodo.24563491
 
-Each split directory (`train/`, `test/` or `val/`) contains `img/` and `label/` subdirectories with matching numeric filenames (`1.tif`, `2.tif`, ...; `.tiff` and `.npy` are also supported):
+Each split directory (`train/`, `test/` ) contains `img/` and `label/` subdirectories with matching numeric filenames (`1.tif`, `2.tif`, ...; `.tiff` and `.npy` are also supported):
 
 - **Images**: 6-band integer arrays of shape `(6, H, W)` in band order `Blue, Green, Red, NIR, SWIR1, SWIR2`, scaled by `10000.0`.
 - **Labels**: binary masks (`0` = background, `1` = glacier) of shape `(H, W)` or `(1, H, W)`.
@@ -31,8 +31,10 @@ Each split directory (`train/`, `test/` or `val/`) contains `img/` and `label/` 
 
 ## Train
 
+Create a spatially separate validation split from the dataset's training portion before training. Keep the published test split for final evaluation.
+
 ```sh
-python train_model.py --train-dir data/train --val-dir data/test --save-dir runs/bgmc-glam
+python train_model.py --train-dir data/train --val-dir data/val --save-dir runs/bgmc-glam
 ```
 
 The default recipe uses `256 × 256` patches, batch size `12`, and learning rate `1e-4`. The input pipeline appends NDSI, normalized NIR–SWIR1 difference, NDVI, and NDWI to the six reflectance bands (10 channels total). The default reflectance divisor is `10000.0`; keep the same value for training and inference.
@@ -41,15 +43,17 @@ Training optimizes focal loss and batch soft Dice for segmentation, plus an expl
 
 ---
 
-## Predict
+## Evaluate on the test split
 
-Provide six-band `Int16` GeoTIFFs in the same band order and reflectance encoding:
+Point `--test-dir` to the `test/` directory containing the paired `img/` and `label/` patches. TIFF (`.tif` or `.tiff`) and NumPy arrays (`.npy`) follow the same input format described above. Place one file per numeric ID in each subdirectory, for example `img/1.npy` and `label/1.npy`.
 
 ```sh
-python test_model.py --input-dir images --checkpoint runs/bgmc-glam/checkpoints/best.pth --output-dir predictions
+python test_model.py --test-dir data/test --checkpoint runs/bgmc-glam/checkpoints/best.pth
 ```
 
-Prediction uses overlapping `256 × 256` sliding windows with cosine-weighted probability fusion and writes georeferenced `0/1` masks with the `_predict.tif` suffix. Both full checkpoints and standalone `state_dict` files are supported.
+The test script uses the same preprocessing, loss, and metrics as validation, with data augmentation disabled. It prints `test_*` metrics, including glacier IoU (`test_iou`), mean IoU, F1, precision, recall, overall accuracy, and confusion counts. The main scores pool pixels across the entire test split. Separate scores cover patches with glacier pixels.
+
+Both full checkpoints and standalone `state_dict` files are supported. When available, checkpoint settings provide the default batch size, precision, reflectance divisor, and epoch for the boundary-loss schedule. Standalone weights use the full boundary-loss weight. Use `--device cpu` for FP32 evaluation on a CPU.
 
 ---
 

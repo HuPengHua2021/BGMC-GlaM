@@ -169,7 +169,7 @@ def build_dataloaders(args, device):
 
 
 class BinaryConfusionMeter:
-    """Accumulate a binary pixel confusion matrix and compute validation metrics."""
+    """Accumulate a binary pixel confusion matrix and compute evaluation metrics."""
 
     def __init__(self):
         self.tp = 0
@@ -213,7 +213,7 @@ class BinaryConfusionMeter:
     def _divide(numerator, denominator):
         return float(numerator) / float(denominator) if denominator > 0 else 0.0
 
-    def compute(self):
+    def compute(self, prefix="val"):
         total = self.tp + self.tn + self.fp + self.fn
         accuracy = self._divide(self.tp + self.tn, total)
         precision = self._divide(self.tp, self.tp + self.fp)
@@ -235,25 +235,25 @@ class BinaryConfusionMeter:
             2 * glacier_only_precision * glacier_only_recall,
             glacier_only_precision + glacier_only_recall,
         )
-        return {
-            "val_accuracy": accuracy,
-            "val_precision": precision,
-            "val_recall": recall,
-            "val_f1": f1,
-            # val_iou measures glacier foreground IoU and selects the best model.
-            "val_iou": iou_glacier,
-            "val_iou_background": iou_background,
-            "val_miou": miou,
-            "val_tp": self.tp,
-            "val_tn": self.tn,
-            "val_fp": self.fp,
-            "val_fn": self.fn,
+        metrics = {
+            "accuracy": accuracy,
+            "precision": precision,
+            "recall": recall,
+            "f1": f1,
+            "iou": iou_glacier,
+            "iou_background": iou_background,
+            "miou": miou,
+            "tp": self.tp,
+            "tn": self.tn,
+            "fp": self.fp,
+            "fn": self.fn,
             # Metrics on patches containing glaciers are more sensitive to fine features.
-            "val_precision_glacier_patches": glacier_only_precision,
-            "val_recall_glacier_patches": glacier_only_recall,
-            "val_f1_glacier_patches": glacier_only_f1,
-            "val_iou_glacier_patches": glacier_only_iou,
+            "precision_glacier_patches": glacier_only_precision,
+            "recall_glacier_patches": glacier_only_recall,
+            "f1_glacier_patches": glacier_only_f1,
+            "iou_glacier_patches": glacier_only_iou,
         }
+        return {f"{prefix}_{name}": value for name, value in metrics.items()}
 
 
 class CSVLogger:
@@ -431,20 +431,16 @@ def train_one_epoch(
 
 
 @torch.no_grad()
-def validate(model, criterion, val_loader, device, epoch, total_epochs, amp_dtype=None):
+def evaluate(model, criterion, loader, device, *, prefix, description, amp_dtype=None):
+    """Evaluate one labeled split with the training loss and pixel metrics."""
     model.eval()
     loss_sum = 0.0
     sample_count = 0
     component_names = ("focal", "dice", "boundary", "aux")
     component_sums = {name: 0.0 for name in component_names}
-    component_sums = {name: 0.0 for name in component_names}
     confusion = BinaryConfusionMeter()
 
-    progress = tqdm(
-        val_loader,
-        total=len(val_loader),
-        desc="Val   {}/{}".format(epoch, total_epochs),
-    )
+    progress = tqdm(loader, total=len(loader), desc=description)
 
     for images, labels in progress:
         images = images.to(device, non_blocking=True)
@@ -460,7 +456,7 @@ def validate(model, criterion, val_loader, device, epoch, total_epochs, amp_dtyp
         loss = criterion(logits, labels, aux_logits=aux_logits,
                          boundary_logits=boundary_logits)
         if not torch.isfinite(loss):
-            raise FloatingPointError("Validation loss reached NaN or Inf.")
+            raise FloatingPointError(f"Evaluation loss reached NaN or Inf ({prefix} split).")
 
         batch_size = images.shape[0]
         loss_sum += float(loss.item()) * batch_size
@@ -476,11 +472,18 @@ def validate(model, criterion, val_loader, device, epoch, total_epochs, amp_dtyp
         confusion.update(prediction, labels)
         confusion.update_glacier_patches(prediction, labels)
 
-    metrics = confusion.compute()
-    metrics["val_loss"] = loss_sum / max(sample_count, 1)
+    metrics = confusion.compute(prefix=prefix)
+    metrics[f"{prefix}_loss"] = loss_sum / max(sample_count, 1)
     for name in component_names:
-        metrics["val_{}".format(name)] = component_sums[name] / max(sample_count, 1)
+        metrics[f"{prefix}_{name}"] = component_sums[name] / max(sample_count, 1)
     return metrics
+
+
+def validate(model, criterion, val_loader, device, epoch, total_epochs, amp_dtype=None):
+    return evaluate(
+        model, criterion, val_loader, device,
+        prefix="val", description=f"Val   {epoch}/{total_epochs}", amp_dtype=amp_dtype,
+    )
 
 
 def atomic_torch_save(state, path):
