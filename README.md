@@ -65,13 +65,17 @@ This project is released under the [MIT License](LICENSE).
 
 ## Citation
 
-If you find this code or dataset useful in your research, please cite:
+If you use BGMC-GlaM or its dataset, please cite the EarthArXiv preprint.
+
+Xie, J., Hu, P., Tang, X., Yang, Y., Mo, F., Yang, X., Zhao, L., Li, J., 2026. Boundary-Guided Multi-Scale Compensation for Automated Glacier Mapping across China. EarthArXiv preprint. [https://doi.org/10.31223/X5SF9F](https://doi.org/10.31223/X5SF9F)
 
 ```bibtex
-@article{bgmc_glam_2026,
-  title   = {Boundary-Guided Multi-Scale Compensation for Automated Glacier Mapping across China},
-  author  = {<Authors>},
-  journal = {<Journal>},
-  year    = {2026}
+@misc{bgmc_glam_2026,
+  author       = {Xie, Junfeng and Hu, Penghua and Tang, Xinming and Yang, Yingbao and Mo, Fan and Yang, Xiaomeng and Zhao, Liping and Li, Junjie},
+  title        = {Boundary-Guided Multi-Scale Compensation for Automated Glacier Mapping across China},
+  year         = {2026},
+  howpublished = {EarthArXiv preprint},
+  doi          = {10.31223/X5SF9F},
+  url          = {https://doi.org/10.31223/X5SF9F}
 }
 ```
