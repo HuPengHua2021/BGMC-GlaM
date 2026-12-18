@@ -2,7 +2,7 @@
 
 Official PyTorch implementation of *Boundary-Guided Multi-Scale Compensation for Automated Glacier Mapping across China*.
 
-BGMC-GlaM uses a four-stage Swin encoder with multi-scale compensation, two boundary-guided frequency alignment stages (FGCA), and full-resolution boundary refinement. The model takes ten spectral features per pixel and predicts a binary glacier mask.
+BGMC-GlaM uses a four-stage Swin encoder with multi-scale compensation, two Frequency-Guided Cross-Scale Alignment (FGCA) stages, and full-resolution boundary refinement. The model takes ten spectral features per pixel and predicts a binary glacier mask.
 
 ---
 

@@ -3,7 +3,7 @@
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .freq_fusion import FreqFusion
+from .fgca import FGCA
 
 
 class FSM(nn.Module):
@@ -86,10 +86,10 @@ class FAPN(nn.Module):
         self.align = nn.ModuleList(
             [ChannelAlign(value, out_channels) for value in in_channels]
         )
-        self.up_4_to_3 = FreqFusion(
+        self.up_4_to_3 = FGCA(
             out_channels, out_channels, compressed_channels=compressed_channels,
         )
-        self.up_3_to_2 = FreqFusion(
+        self.up_3_to_2 = FGCA(
             out_channels, out_channels, compressed_channels=compressed_channels,
         )
         self.refine3 = PyramidRefinement(out_channels)

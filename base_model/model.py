@@ -7,7 +7,7 @@ from .asff import ASFF
 from .detail_branch import DetailInjection, FullResolutionDetailBranch, reset_detail_injections
 from .efm import EFMEncoder
 from .fapn import FAPN
-from .freq_fusion import FreqFusion
+from .fgca import FGCA
 from .full_res_tail import FullResolutionTail
 from .sobel_prior import reset_sobel_gates
 from .strip_attention import FullAxialStrip, reset_strip_gates
@@ -50,7 +50,7 @@ class BGMCGlaM(nn.Module):
 
         self._initialize_spatial_layers()
         for module in self.modules():
-            if isinstance(module, FreqFusion):
+            if isinstance(module, FGCA):
                 module.reset_frequency_parameters()
         reset_strip_gates(self)
         reset_sobel_gates(self)

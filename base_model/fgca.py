@@ -1,4 +1,4 @@
-"""Frequency-Guided Cross-Scale Alignment."""
+"""FGCA: Frequency-Guided Cross-Scale Alignment."""
 
 import torch
 import torch.nn as nn
@@ -54,15 +54,15 @@ def _carafe(feature, mask, kernel_size, group=1, scale_factor=1, offset_chunk=5)
     offset_chunk = max(1, int(offset_chunk))
 
     if channels % group != 0:
-        raise ValueError("FreqFusion input channels must be divisible by group.")
+        raise ValueError("FGCA input channels must be divisible by group.")
 
     output_height = height * scale_factor
     output_width = width * scale_factor
     kernel_elements = kernel_size * kernel_size
     if mask.shape[1] != group * kernel_elements:
-        raise ValueError("FreqFusion mask channels do not match its kernel.")
+        raise ValueError("FGCA mask channels do not match its kernel.")
     if mask.shape[-2:] != (output_height, output_width):
-        raise ValueError("FreqFusion mask resolution does not match the requested output scale.")
+        raise ValueError("FGCA mask resolution does not match the requested output scale.")
 
     mask = mask.view(batch_size, group, kernel_elements, output_height, output_width)
     mask = mask / mask.sum(dim=2, keepdim=True).clamp_min(1e-6)
@@ -133,7 +133,7 @@ def _tap_directions(kernel_size):
     return torch.tensor(rows, dtype=torch.float32)
 
 
-class FreqFusion(nn.Module):
+class FGCA(nn.Module):
     """Frequency-Guided Cross-Scale Alignment of an adjacent low/high-resolution pair."""
 
     def __init__(self, hr_channels, lr_channels, compressed_channels):
@@ -199,7 +199,7 @@ class FreqFusion(nn.Module):
         expected = (lr_feature.shape[-2] * 2, lr_feature.shape[-1] * 2)
         if hr_feature.shape[-2:] != expected:
             raise ValueError(
-                "FreqFusion only supports adjacent 2x scales: hr={}, lr={}.".format(
+                "FGCA only supports adjacent 2x scales: hr={}, lr={}.".format(
                     tuple(hr_feature.shape[-2:]), tuple(lr_feature.shape[-2:])
                 )
             )
@@ -237,11 +237,11 @@ class FreqFusion(nn.Module):
 
         upsampled_lr = _carafe(lr_feature, low_mask, self.lowpass_kernel, self.up_group, 2)
         if upsampled_lr.shape[-2:] != target_size:
-            raise RuntimeError("FreqFusion output has an unexpected resolution.")
+            raise RuntimeError("FGCA output has an unexpected resolution.")
 
         high_frequency = hr_feature - _carafe(hr_feature, high_mask, self.highpass_kernel, self.up_group, 1)
         hr_feature = hr_feature + high_frequency
         return hr_feature, upsampled_lr
 
 
-__all__ = ["FreqFusion"]
+__all__ = ["FGCA"]
